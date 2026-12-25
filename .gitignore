@@ -8,3 +8,13 @@ data/bangalore.json
 data/bangalore-shapes.geojson
 data/pois.json
 data/names.json
+# Secrets: never upload these
+.env*
+!.env.example
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials*.json
+*service-account*.json
