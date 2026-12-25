@@ -1,0 +1,16 @@
+{
+  "name": "bangalore-flat-finder",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Every housing society in Bengaluru on one 3D map, based on kairothq/flat-finder",
+  "scripts": {
+    "start": "node server.js",
+    "refresh": "node scripts/build-data.js",
+    "build": "node scripts/build-site.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "maplibre-gl": "^6.23.1"
+  }
+}

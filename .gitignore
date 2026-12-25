@@ -1,0 +1,10 @@
+node_modules/
+dist/
+# Private: your saved flats
+data/my-flats.json
+*.tmp
+# Rebuilt by npm run refresh
+data/bangalore.json
+data/bangalore-shapes.geojson
+data/pois.json
+data/names.json

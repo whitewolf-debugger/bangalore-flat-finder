@@ -1,0 +1,74 @@
+name: Refresh data and publish
+
+on:
+  schedule:
+    - cron: '3 13 * * *' # 18:33 in India. GitHub often starts late, so begin early and wait for 19:00 below.
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+
+      - name: Keep the newest map data as a fallback
+        uses: actions/cache@v6
+        with:
+          path: data/cache-*.json
+          key: osm-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: osm-
+
+      - name: Wait for 7 pm India time
+        if: github.event_name == 'schedule'
+        run: |
+          left=$(( $(TZ=Asia/Kolkata date -d '19:00' +%s) - $(date +%s) ))
+          if [ "$left" -gt 0 ] && [ "$left" -le 3600 ]; then echo "Waiting $left seconds"; sleep "$left"; fi
+
+      - name: Download fresh data
+        run: |
+          for try in 1 2 3; do
+            node scripts/build-data.js --all && exit 0
+            echo "Attempt $try failed"; [ "$try" = 3 ] || sleep 180
+          done
+          exit 1
+
+      # A failure above or here leaves yesterday's site online.
+      - run: npm test
+      - run: npm run build
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v5
+
+      # Keeps a rent history, and stops GitHub switching off the timer after 60 days without commits.
+      - name: Save today's area rents
+        if: github.event_name == 'schedule'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/areas.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Update area rents, $(TZ=Asia/Kolkata date +%F)"
+          git pull --rebase origin main
+          git push origin HEAD:main
